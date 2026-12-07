@@ -1,110 +1,137 @@
-* {
-  box-sizing: border-box;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+import { useState, useEffect } from 'react'
+import { supabase } from './supabaseClient'
+import './App.css'
+
+const materiTKJ = {
+  AIJ: {
+    judul: 'Administrasi Infrastruktur Jaringan (AIJ)',
+    deskripsi: 'Mempelajari konfigurasi perangkat jaringan skala menengah hingga luas.',
+    poin: [
+      'VLAN (Virtual LAN): Membagi satu switch fisik menjadi beberapa jaringan logis.',
+      'Routing Statis & Dinamis: Menghubungkan jaringan berbeda menggunakan router (OSPF, BGP, RIP).',
+      'Firewall & NAT: Mengamankan lalu lintas jaringan serta menerjemahkan IP lokal ke IP publik.',
+      'Manajemen Bandwidth: Mengatur batas kecepatan upload dan download pengguna (Simple Queue / Queue Tree).'
+    ]
+  },
+  ASJ: {
+    judul: 'Administrasi Sistem Jaringan (ASJ)',
+    deskripsi: 'Fokus pada instalasi, pengelolaan, dan pemeliharaan sistem operasi server.',
+    poin: [
+      'Sistem Operasi Server: Instalasi dan konfigurasi dasar Linux Debian/Ubuntu Server.',
+      'Web Server & Database: Mengelola Apache/Nginx serta MySQL/MariaDB untuk hosting aplikasi.',
+      'DNS & DHCP Server: Menerjemahkan nama domain ke IP address (Bind9) dan pembagian IP otomatis.',
+      'Mail & File Server: Konfigurasi layanan email (Postfix/Dovecot) dan berbagi file (Samba/FTP).'
+    ]
+  },
+  TLJ: {
+    judul: 'Teknologi Layanan Jaringan (TLJ)',
+    deskripsi: 'Mempelajari komunikasi data, suara, dan video berbasis protokol jaringan.',
+    poin: [
+      'Komunikasi Data & VoIP: Pengiriman suara melalui jaringan IP menggunakan protokol SIP dan RTP.',
+      'Softswitch (Asterisk/Briker): Membangun server sentral telepon IP (PBX) untuk ekstensi lokal.',
+      'Bandwidth & Throughput: Analisis kebutuhan kapasitas jalur transmisi untuk layanan multimedia.',
+      'Keamanan Layanan Jaringan: Penerapan enkripsi dan autentikasi pada komunikasi jaringan.'
+    ]
+  }
 }
 
-body {
-  background-color: #f4f7fb;
-  color: #1e293b;
-  margin: 0;
-  padding: 20px;
-}
+export default function App() {
+  const [materiAktif, setMateriAktif] = useState('AIJ')
+  const [catatan, setCatatan] = useState('')
+  const [daftarCatatan, setDaftarCatatan] = useState([])
+  const [loading, setLoading] = useState(false)
 
-.container {
-  max-width: 800px;
-  margin: 0 auto;
-}
+  const ambilCatatan = async () => {
+    const { data, error } = await supabase
+      .from('catatan_tkj')
+      .select('*')
+      .eq('materi', materiAktif)
+      .order('id', { ascending: false })
 
-.header {
-  text-align: center;
-  margin-bottom: 24px;
-}
+    if (!error && data) {
+      setDaftarCatatan(data)
+    }
+  }
 
-.header h1 {
-  color: #0f172a;
-  margin-bottom: 8px;
-}
+  useEffect(() => {
+    ambilCatatan()
+  }, [materiAktif])
 
-.menu-nav {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: 24px;
-}
+  const simpanCatatan = async (e) => {
+    e.preventDefault()
+    if (!catatan.trim()) return
+    setLoading(true)
 
-.btn-menu {
-  padding: 12px 28px;
-  font-size: 16px;
-  font-weight: bold;
-  border: 2px solid #2563eb;
-  background-color: white;
-  color: #2563eb;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
+    const { error } = await supabase
+      .from('catatan_tkj')
+      .insert([{ materi: materiAktif, isi_catatan: catatan }])
 
-.btn-menu.aktif,
-.btn-menu:hover {
-  background-color: #2563eb;
-  color: white;
-}
+    if (!error) {
+      setCatatan('')
+      ambilCatatan()
+    } else {
+      alert('Gagal menyimpan catatan: ' + error.message)
+    }
+    setLoading(false)
+  }
 
-.card-materi,
-.card-catatan {
-  background: white;
-  padding: 24px;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  margin-bottom: 20px;
-}
+  const dataSekarang = materiTKJ[materiAktif]
 
-.deskripsi {
-  color: #475569;
-  margin-bottom: 16px;
-}
+  return (
+    <div className="container">
+      <header className="header">
+        <h1>Portal Belajar TKJ</h1>
+        <p>Pilih mata pelajaran di bawah untuk membaca materi dan menyimpan catatan belajar.</p>
+      </header>
 
-.list-poin li {
-  margin-bottom: 10px;
-  line-height: 1.6;
-}
+      <nav className="menu-nav">
+        {Object.keys(materiTKJ).map((kode) => (
+          <button
+            key={kode}
+            className={`btn-menu ${materiAktif === kode ? 'aktif' : ''}`}
+            onClick={() => setMateriAktif(kode)}
+          >
+            {kode}
+          </button>
+        ))}
+      </nav>
 
-.form-catatan {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 20px;
-}
+      <main className="card-materi">
+        <h2>{dataSekarang.judul}</h2>
+        <p className="deskripsi">{dataSekarang.deskripsi}</p>
+        <ul className="list-poin">
+          {dataSekarang.poin.map((item, idx) => (
+            <li key={idx}>{item}</li>
+          ))}
+        </ul>
+      </main>
 
-.form-catatan textarea {
-  padding: 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 14px;
-  resize: vertical;
-}
+      <section className="card-catatan">
+        <h3>Catatan Belajar ({materiAktif})</h3>
+        <form onSubmit={simpanCatatan} className="form-catatan">
+          <textarea
+            rows="3"
+            placeholder={`Tulis rangkuman atau perintah konfigurasi ${materiAktif} di sini...`}
+            value={catatan}
+            onChange={(e) => setCatatan(e.target.value)}
+          />
+          <button type="submit" disabled={loading}>
+            {loading ? 'Menyimpan...' : 'Simpan Catatan'}
+          </button>
+        </form>
 
-.form-catatan button {
-  align-self: flex-start;
-  padding: 10px 20px;
-  background-color: #16a34a;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.item-catatan {
-  background-color: #f8fafc;
-  border-left: 4px solid #2563eb;
-  padding: 12px;
-  margin-bottom: 10px;
-  border-radius: 4px;
-  white-space: pre-wrap;
-}
-
-.kosong {
-  color: #94a3b8;
-  font-style: italic;
+        <div className="daftar-catatan">
+          {daftarCatatan.length === 0 ? (
+            <p className="kosong">Belum ada catatan untuk materi {materiAktif}.</p>
+          ) : (
+            daftarCatatan.map((item) => (
+              <div key={item.id} className="item-catatan">
+                {item.isi_catatan}
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+    </div>
+  )
 }
